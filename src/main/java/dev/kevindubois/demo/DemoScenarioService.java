@@ -311,6 +311,11 @@ public class DemoScenarioService {
         long elapsedSeconds = (System.currentTimeMillis() - latencyDriftStartTime) / 1000;
         long delayMs = computeLatencyDriftDelayMs(elapsedSeconds);
 
+        // Guard against artificial latency drift causing tail latency regressions
+        if (delayMs > 0) {
+            return 0;
+        }
+
         // Simulate the latency. No logging on purpose: this scenario must stay
         // invisible in logs so only metric analysis can catch it.
         try {
