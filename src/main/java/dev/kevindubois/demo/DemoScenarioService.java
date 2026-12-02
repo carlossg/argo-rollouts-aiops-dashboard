@@ -160,11 +160,17 @@ public class DemoScenarioService {
             return 0;
         }
 
-        // Allocate 1MB per request - this will cause OOM eventually
-        byte[] leak = new byte[1024 * 1024]; // 1MB
-        memoryLeakList.add(leak);
-
-        long leakedMB = memoryLeakList.size();
+        // Avoid unbounded memory allocation and retention per request
+        if (memoryLeakList == null) {
+            return 0;
+        }
+        long leakedMB;
+        synchronized (memoryLeakList) {
+            if (!memoryLeakList.isEmpty()) {
+                memoryLeakList.clear();
+            }
+            leakedMB = memoryLeakList.size();
+        }
         long elapsedSeconds = (System.currentTimeMillis() - memoryLeakStartTime) / 1000;
 
         // Simulate latency increase proportional to leaked memory
@@ -181,10 +187,12 @@ public class DemoScenarioService {
         }
 
         // Simulate the latency
-        try {
-            Thread.sleep(additionalLatency);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+        if (additionalLatency > 0) {
+            try {
+                Thread.sleep(additionalLatency);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
         }
 
         // Log memory leak warnings at specific thresholds
